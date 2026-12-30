@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>給与計算チェッカー</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: sans-serif;
+    background: #eef4fb;
+    color: #24354b;
+    margin: 0;
+    padding: 24px 16px;
+}
+
+.container {
+    max-width: 600px;
+    margin: auto;
+}
+
+h1 {
+    color: #2563eb;
+    text-align: center;
+    font-size: 26px;
+}
+
+.card {
+    background: white;
+    padding: 24px;
+    border-radius: 16px;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 16px #0000000d;
+}
+
+h2 {
+    font-size: 19px;
+    color: #2563eb;
+    margin-top: 0;
+    padding-bottom: 12px;
+    border-bottom: 2px solid #e3edff;
+}
+
+label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+input {
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 16px;
+    border: 1px solid #ccd7e5;
+    border-radius: 8px;
+    font-size: 18px;
+}
+
+input:focus {
+    outline: 2px solid #60a5fa;
+}
+
+.info {
+    background: #eef4fb;
+    color: #2563eb;
+    padding: 12px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    font-size: 14px;
+}
+
+.result {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 0;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.result strong {
+    font-size: 20px;
+}
+
+.total {
+    background: #2563eb;
+    color: white;
+    border-radius: 12px;
+    padding: 24px;
+    text-align: center;
+    margin-top: 20px;
+}
+
+.total strong {
+    display: block;
+    font-size: 36px;
+    margin-top: 10px;
+    overflow-wrap: anywhere;
+}
+
+button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 16px;
+    border: 1px solid #ccd7e5;
+    border-radius: 8px;
+    background: white;
+    color: #2563eb;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #eef4fb;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>給与計算チェッカー</h1>
+
+<div class="card">
+
+<h2>給与情報の入力</h2>
+
+<div class="info" id="baseInfo">
+時給・日給・月給のどれからでも入力できます。
+</div>
+
+<label for="hourly">時給（円）</label>
+<input type="number" id="hourly" min="0" step="1" placeholder="0">
+
+<label for="hours">1日の労働時間</label>
+<input type="number" id="hours" min="0" step="any" placeholder="0">
+
+<label for="daily">日給（円）</label>
+<input type="number" id="daily" min="0" step="1" placeholder="0">
+
+<label for="days">勤務日数</label>
+<input type="number" id="days" min="0" step="any" placeholder="0">
+
+<label for="monthly">月給（円）</label>
+<input type="number" id="monthly" min="0" step="1" placeholder="0">
+
+<label for="overtime">普通残業時間</label>
+<input type="number" id="overtime" min="0" step="any" placeholder="0">
+
+<label for="allowance">手当（円）</label>
+<input type="number" id="allowance" min="0" step="1" placeholder="0">
+
+<label for="tax">税金（円）</label>
+<input type="number" id="tax" min="0" step="1" placeholder="0">
+
+<label for="insurance">保険料（円）</label>
+<input type="number" id="insurance" min="0" step="1" placeholder="0">
+
+</div>
+
+<div class="card">
+
+<h2>計算結果</h2>
+
+<div class="result">
+    <span>残業代</span>
+    <strong><span id="overtimePay">0</span> 円</strong>
+</div>
+
+<div class="result">
+    <span>手当</span>
+    <strong><span id="allowancePay">0</span> 円</strong>
+</div>
+
+<div class="result">
+    <span>総支給額</span>
+    <strong><span id="gross">0</span> 円</strong>
+</div>
+
+<div class="result">
+    <span>控除合計</span>
+    <strong><span id="deduction">0</span> 円</strong>
+</div>
+
+<div class="total">
+    手取り金額
+    <strong>¥<span id="takehome">0</span></strong>
+</div>
+
+<button id="reset">入力内容をリセット</button>
+
+</div>
+</div>
+
+<script>
+
+const get = id => document.getElementById(id);
+
+const num = id => {
+    const value = get(id).value;
+
+    if (value === "") return null;
+
+    const number = Number(value);
+
+    return Number.isFinite(number) && number >= 0
+        ? number
+        : null;
+};
+
+const format = value => value === null
+    ? "—"
+    : Math.trunc(value).toLocaleString("ja-JP");
+
+const set = (id, value) => {
+    get(id).value = value === null
+        ? ""
+        : Math.floor(value);
+};
+
+let base = null;
+
+function calculate(changed = "") {
+
+    if (["hourly", "daily", "monthly"].includes(changed)) {
+        base = changed;
+    }
+
+    const hours = num("hours");
+    const days = num("days");
+
+    let hourly = num("hourly");
+    let daily = num("daily");
+    let monthly = num("monthly");
+
+    // 時給を基準に計算
+    if (base === "hourly") {
+
+        daily = hourly !== null && hours > 0
+            ? hourly * hours
+            : null;
+
+        monthly = daily !== null && days > 0
+            ? daily * days
+            : null;
+
+        set("daily", daily);
+        set("monthly", monthly);
+
+        get("baseInfo").textContent =
+            "現在の計算基準：時給";
+    }
+
+    // 日給を基準に計算
+    if (base === "daily") {
+
+        hourly = daily !== null && hours > 0
+            ? daily / hours
+            : null;
+
+        monthly = daily !== null && days > 0
+            ? daily * days
+            : null;
+
+        set("hourly", hourly);
+        set("monthly", monthly);
+
+        get("baseInfo").textContent =
+            "現在の計算基準：日給";
+    }
+
+    // 月給を基準に計算
+    if (base === "monthly") {
+
+        daily = monthly !== null && days > 0
+            ? monthly / days
+            : null;
+
+        hourly = daily !== null && hours > 0
+            ? daily / hours
+            : null;
+
+        set("daily", daily);
+        set("hourly", hourly);
+
+        get("baseInfo").textContent =
+            "現在の計算基準：月給";
+    }
+
+    // 普通残業代
+    const overtime = num("overtime") ?? 0;
+
+    const overtimePay = overtime === 0
+        ? 0
+        : hourly !== null
+            ? Math.floor(hourly * 1.25 * overtime)
+            : null;
+
+    // 手当
+    const allowance = num("allowance") ?? 0;
+
+    // 総支給額
+    const gross = monthly !== null && overtimePay !== null
+        ? Math.floor(monthly) + overtimePay + allowance
+        : null;
+
+    // 控除合計
+    const deduction =
+        (num("tax") ?? 0) +
+        (num("insurance") ?? 0);
+
+    // 手取り金額
+    const takehome = gross !== null
+        ? gross - deduction
+        : null;
+
+    get("overtimePay").textContent = format(overtimePay);
+    get("allowancePay").textContent = format(allowance);
+    get("gross").textContent = format(gross);
+    get("deduction").textContent = format(deduction);
+    get("takehome").textContent = format(takehome);
+}
+
+// 入力時に自動計算
+document.querySelectorAll("input").forEach(input => {
+
+    input.addEventListener("input", () => {
+        calculate(input.id);
+    });
+
+});
+
+// リセットボタン
+get("reset").addEventListener("click", () => {
+
+    document.querySelectorAll("input").forEach(input => {
+        input.value = "";
+    });
+
+    base = null;
+
+    get("baseInfo").textContent =
+        "時給・日給・月給のどれからでも入力できます。";
+
+    calculate();
+});
+
+calculate();
+
+</script>
+
+</body>
+</html>
